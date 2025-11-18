@@ -4,63 +4,34 @@
  * Main page for AI Maze Benchmark
  */
 
-import { useState, useEffect } from 'react';
-import { BenchmarkResult } from '@/lib/types';
+import { useEffect } from 'react';
+import { useBenchmark } from '@/hooks/useBenchmark';
+import { useAutoRun } from '@/hooks/useAutoRun';
+import { ANIMATION } from '@/lib/constants';
 import ModelRunCard from '@/components/ModelRunCard';
 
+/**
+ * Home page - AI World Mazes benchmark interface
+ */
 export default function Home() {
-  const [benchmarkData, setBenchmarkData] = useState<BenchmarkResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [autoRun, setAutoRun] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-
-  // Function to run benchmark
-  const runBenchmark = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch('/api/run-benchmark', {
-        method: 'POST'
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data: BenchmarkResult = await response.json();
-      setBenchmarkData(data);
-      setCountdown(60); // Reset countdown
-    } catch (err) {
-      console.error('Benchmark error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to run benchmark');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { benchmarkData, loading, error, runBenchmark } = useBenchmark();
+  const { autoRun, countdown, toggleAutoRun, resetCountdown } = useAutoRun({
+    onTrigger: runBenchmark,
+    intervalSeconds: ANIMATION.AUTO_RUN_INTERVAL_SECONDS,
+  });
 
   // Run benchmark on initial load
   useEffect(() => {
     runBenchmark();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-run interval
+  // Reset countdown when benchmark completes
   useEffect(() => {
-    if (!autoRun) return;
-
-    const interval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          runBenchmark();
-          return 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [autoRun]);
+    if (benchmarkData && autoRun) {
+      resetCountdown();
+    }
+  }, [benchmarkData, autoRun, resetCountdown]);
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
@@ -92,11 +63,11 @@ export default function Home() {
             <input
               type="checkbox"
               checked={autoRun}
-              onChange={(e) => setAutoRun(e.target.checked)}
+              onChange={toggleAutoRun}
               className="w-4 h-4 rounded"
             />
             <span className="text-sm text-gray-300">
-              Auto-run every 60s
+              Auto-run every {ANIMATION.AUTO_RUN_INTERVAL_SECONDS}s
               {autoRun && ` (next in ${countdown}s)`}
             </span>
           </label>

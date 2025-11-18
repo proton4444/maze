@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * Component for rendering a maze grid
+ * Component for rendering a maze grid with animated path
  */
 
+import { memo, useMemo } from 'react';
 import { Position } from '@/lib/maze';
 
 interface MazeGridProps {
@@ -14,54 +15,85 @@ interface MazeGridProps {
   currentStep: number;
 }
 
-export default function MazeGrid({
+/**
+ * Cell component - renders a single maze cell
+ */
+const Cell = memo(({ className }: { className: string }) => (
+  <div className={className} />
+));
+
+Cell.displayName = 'Cell';
+
+/**
+ * MazeGrid - renders the maze with path visualization
+ */
+const MazeGrid = memo(({
   maze,
   start,
   exit,
   pathCells,
   currentStep
-}: MazeGridProps) {
+}: MazeGridProps) => {
   const rows = maze.length;
   const cols = maze[0]?.length || 0;
 
-  // Check if a cell is in the path up to current step
-  const isInPath = (row: number, col: number): boolean => {
-    return pathCells.some((cell, idx) =>
-      idx <= currentStep && cell.row === row && cell.col === col
-    );
-  };
+  /**
+   * Check if a cell is in the path up to current step
+   */
+  const isInPath = useMemo(() => {
+    const pathSet = new Set<string>();
+    pathCells.forEach((cell, idx) => {
+      if (idx <= currentStep) {
+        pathSet.add(`${cell.row},${cell.col}`);
+      }
+    });
+    return (row: number, col: number) => pathSet.has(`${row},${col}`);
+  }, [pathCells, currentStep]);
 
-  // Check if a cell is the current position
-  const isCurrentPosition = (row: number, col: number): boolean => {
-    if (currentStep < 0 || currentStep >= pathCells.length) return false;
+  /**
+   * Check if a cell is the current position
+   */
+  const isCurrentPosition = useMemo(() => {
+    if (currentStep < 0 || currentStep >= pathCells.length) {
+      return () => false;
+    }
     const current = pathCells[currentStep];
-    return current.row === row && current.col === col;
-  };
+    return (row: number, col: number) =>
+      current.row === row && current.col === col;
+  }, [pathCells, currentStep]);
 
-  // Get cell styling
+  /**
+   * Get cell styling based on cell type and state
+   */
   const getCellClass = (row: number, col: number, char: string): string => {
     const baseClass = 'aspect-square';
 
+    // Walls
     if (char === '#') {
       return `${baseClass} bg-gray-700`;
     }
 
+    // Start position
     if (char === 'S' || (row === start.row && col === start.col)) {
       return `${baseClass} bg-green-500`;
     }
 
+    // Exit position
     if (char === 'E' || (row === exit.row && col === exit.col)) {
       return `${baseClass} bg-red-500`;
     }
 
+    // Current position during animation
     if (isCurrentPosition(row, col)) {
       return `${baseClass} bg-yellow-400 animate-pulse`;
     }
 
+    // Visited path
     if (isInPath(row, col)) {
       return `${baseClass} bg-blue-400`;
     }
 
+    // Empty cell
     return `${baseClass} bg-gray-800`;
   };
 
@@ -76,7 +108,7 @@ export default function MazeGrid({
     >
       {maze.map((row, rowIdx) =>
         row.split('').map((char, colIdx) => (
-          <div
+          <Cell
             key={`${rowIdx}-${colIdx}`}
             className={getCellClass(rowIdx, colIdx, char)}
           />
@@ -84,4 +116,8 @@ export default function MazeGrid({
       )}
     </div>
   );
-}
+});
+
+MazeGrid.displayName = 'MazeGrid';
+
+export default MazeGrid;
