@@ -2,14 +2,18 @@
  * API route for running maze benchmark
  */
 
-import { NextResponse } from 'next/server';
-import { generateMaze, validatePath, extractPathFromResponse } from '@/lib/maze';
-import { callOpenRouter, generateMazePrompt } from '@/lib/openrouter';
-import { MODELS, MAZE_CONFIG } from '@/config/models';
-import { BenchmarkResult, ModelRun } from '@/lib/types';
+import { NextResponse } from "next/server";
+import {
+  generateMaze,
+  validatePath,
+  extractPathFromResponse,
+} from "@/lib/maze";
+import { callOpenRouter, generateMazePrompt } from "@/lib/openrouter";
+import { MODELS, MAZE_CONFIG } from "@/config/models";
+import { BenchmarkResult, ModelRun } from "@/lib/types";
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST() {
   try {
@@ -17,7 +21,7 @@ export async function POST() {
     const mazeData = generateMaze(MAZE_CONFIG.rows, MAZE_CONFIG.cols);
     const { grid, start, exit, optimalSteps } = mazeData;
 
-    console.log('Generated maze with optimal path length:', optimalSteps);
+    console.log("Generated maze with optimal path length:", optimalSteps);
 
     // Run benchmark for each model
     const runs: ModelRun[] = [];
@@ -33,7 +37,7 @@ export async function POST() {
         const startTime = Date.now();
         const response = await callOpenRouter({
           model: modelConfig.id,
-          messages
+          messages,
         });
         const duration = Date.now() - startTime;
 
@@ -47,17 +51,23 @@ export async function POST() {
           runs.push({
             model: modelConfig.id,
             displayName: modelConfig.displayName,
-            status: 'INVALID_FORMAT',
+            status: "INVALID_FORMAT",
             stepsTaken: null,
             isOptimal: null,
             pathCells: [start],
-            error: 'Could not find PATH: in response'
+            error: "Could not find PATH: in response",
           });
           continue;
         }
 
         // Validate path
-        const validation = validatePath(grid, start, exit, pathString, optimalSteps);
+        const validation = validatePath(
+          grid,
+          start,
+          exit,
+          pathString,
+          optimalSteps,
+        );
 
         runs.push({
           model: modelConfig.id,
@@ -66,22 +76,23 @@ export async function POST() {
           stepsTaken: validation.stepsTaken,
           isOptimal: validation.isOptimal,
           pathCells: validation.pathCells,
-          error: validation.error
+          error: validation.error,
         });
 
-        console.log(`${modelConfig.displayName}: ${validation.status} - ${validation.stepsTaken} steps`);
-
+        console.log(
+          `${modelConfig.displayName}: ${validation.status} - ${validation.stepsTaken} steps`,
+        );
       } catch (error) {
         console.error(`Error with model ${modelConfig.displayName}:`, error);
 
         runs.push({
           model: modelConfig.id,
           displayName: modelConfig.displayName,
-          status: 'ERROR',
+          status: "ERROR",
           stepsTaken: null,
           isOptimal: null,
           pathCells: [start],
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
@@ -92,19 +103,18 @@ export async function POST() {
       exit,
       optimalSteps,
       runs,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
 
     return NextResponse.json(result);
-
   } catch (error) {
-    console.error('Benchmark error:', error);
+    console.error("Benchmark error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        details: 'Failed to run benchmark'
+        error: error instanceof Error ? error.message : "Unknown error",
+        details: "Failed to run benchmark",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

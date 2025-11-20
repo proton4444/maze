@@ -2,10 +2,10 @@
  * OpenRouter API integration
  */
 
-const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export interface OpenRouterMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: "system" | "user" | "assistant";
   content: string;
 }
 
@@ -37,43 +37,41 @@ export interface OpenRouterResponse {
  * Call OpenRouter API
  */
 export async function callOpenRouter(
-  request: OpenRouterRequest
+  request: OpenRouterRequest,
 ): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
   if (!apiKey) {
     throw new Error(
-      'OPENROUTER_API_KEY environment variable is not set. ' +
-      'Please add it to your .env.local file or Vercel environment variables.'
+      "OPENROUTER_API_KEY environment variable is not set. " +
+        "Please add it to your .env.local file or Vercel environment variables.",
     );
   }
 
   const response = await fetch(OPENROUTER_API_URL, {
-    method: 'POST',
+    method: "POST",
     headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://github.com/your-username/ai-maze-benchmark',
-      'X-Title': 'AI Maze Benchmark'
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://github.com/your-username/ai-maze-benchmark",
+      "X-Title": "AI Maze Benchmark",
     },
     body: JSON.stringify({
       ...request,
       temperature: request.temperature ?? 0.1,
-      max_tokens: request.max_tokens ?? 500
-    })
+      max_tokens: request.max_tokens ?? 500,
+    }),
   });
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(
-      `OpenRouter API error (${response.status}): ${errorText}`
-    );
+    throw new Error(`OpenRouter API error (${response.status}): ${errorText}`);
   }
 
   const data: OpenRouterResponse = await response.json();
 
   if (!data.choices || data.choices.length === 0) {
-    throw new Error('No response from OpenRouter API');
+    throw new Error("No response from OpenRouter API");
   }
 
   return data.choices[0].message.content;
@@ -83,11 +81,11 @@ export async function callOpenRouter(
  * Generate the maze-solving prompt
  */
 export function generateMazePrompt(mazeGrid: string[]): OpenRouterMessage[] {
-  const mazeText = mazeGrid.join('\n');
+  const mazeText = mazeGrid.join("\n");
 
   return [
     {
-      role: 'user',
+      role: "user",
       content: `You are solving a maze.
 
 The maze is given as a grid of characters:
@@ -117,7 +115,7 @@ Do not include explanations, code blocks, or anything else. Just output the PATH
 
 Here is the maze:
 
-${mazeText}`
-    }
+${mazeText}`,
+    },
   ];
 }
