@@ -14,13 +14,10 @@ import MazeGrid from './MazeGrid';
 interface ModelRunCardProps {
   modelId: string;
   displayName: string;
-  maze?: string[];
-  start?: Position;
-  exit?: Position;
-  optimalSteps?: number;
   run?: ModelRun;
-  sharedMazeData?: MazeData;
-  onRunModel?: (modelId: string, displayName: string) => Promise<void>;
+  mazeData: MazeData;
+  isRunning?: boolean;
+  onRunModel: (modelId: string, displayName: string) => Promise<void>;
 }
 
 /**
@@ -96,41 +93,23 @@ StatsText.displayName = 'StatsText';
 const ModelRunCard = memo(({
   modelId,
   displayName,
-  maze,
-  start,
-  exit,
-  optimalSteps,
   run,
-  sharedMazeData,
+  mazeData,
+  isRunning = false,
   onRunModel,
 }: ModelRunCardProps) => {
-  const [isRunning, setIsRunning] = useState(false);
-  const [localRun, setLocalRun] = useState<ModelRun | null>(run || null);
-
   const { currentStep, isAnimating } = usePathAnimation({
-    pathCells: localRun?.pathCells || [],
-    status: localRun?.status || 'ERROR',
+    pathCells: run?.pathCells || [mazeData.start],
+    status: run?.status || 'ERROR',
   });
 
   const handleRunModel = useCallback(async () => {
-    if (!onRunModel) return;
-
-    setIsRunning(true);
     try {
       await onRunModel(modelId, displayName);
     } catch (error) {
       console.error('Error running model:', error);
-    } finally {
-      setIsRunning(false);
     }
   }, [onRunModel, modelId, displayName]);
-
-  // Use run data if provided, otherwise show placeholder
-  const displayMaze = maze || sharedMazeData?.grid || [];
-  const displayStart = start || sharedMazeData?.start || { row: 0, col: 0 };
-  const displayExit = exit || sharedMazeData?.exit || { row: 0, col: 0 };
-  const displayOptimal = optimalSteps || sharedMazeData?.optimalSteps || 0;
-  const displayRun = localRun || run;
 
   return (
     <div className="bg-gray-900 rounded-lg p-4 border border-gray-800 flex flex-col gap-3">
@@ -144,52 +123,45 @@ const ModelRunCard = memo(({
             {modelId}
           </p>
         </div>
-        {onRunModel && (
-          <button
-            onClick={handleRunModel}
-            disabled={isRunning}
-            className={classNames(
-              'px-3 py-1 text-xs font-medium rounded transition-colors flex-shrink-0',
-              isRunning
-                ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                : 'bg-blue-600 hover:bg-blue-700 text-white'
-            )}
-          >
-            {isRunning ? 'Running...' : 'Start'}
-          </button>
-        )}
+        <button
+          onClick={handleRunModel}
+          disabled={isRunning}
+          className={classNames(
+            'px-3 py-1 text-xs font-medium rounded transition-colors flex-shrink-0',
+            isRunning
+              ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
+              : 'bg-blue-600 hover:bg-blue-700 text-white'
+          )}
+        >
+          {isRunning ? 'Running...' : 'Start'}
+        </button>
       </div>
 
       {/* Maze grid */}
-      {displayMaze.length > 0 && (
-        <div className="flex justify-center">
-          <MazeGrid
-            maze={displayMaze}
-            start={displayStart}
-            exit={displayExit}
-            pathCells={displayRun?.pathCells || [displayStart]}
-            currentStep={currentStep}
-          />
-        </div>
-      )}
+      <div className="flex justify-center">
+        <MazeGrid
+          maze={mazeData.grid}
+          start={mazeData.start}
+          exit={mazeData.exit}
+          pathCells={run?.pathCells || [mazeData.start]}
+          currentStep={currentStep}
+        />
+      </div>
 
       {/* Status and stats */}
-      {displayRun && (
+      {run ? (
         <div className="space-y-2">
-          <StatusBadge status={displayRun.status} />
-          <StatsText run={displayRun} optimalSteps={displayOptimal} />
+          <StatusBadge status={run.status} />
+          <StatsText run={run} optimalSteps={mazeData.optimalSteps} />
           {isAnimating && (
             <p className="text-xs text-gray-500 italic">
-              Animating step {currentStep + 1} of {displayRun.pathCells.length}...
+              Animating step {currentStep + 1} of {run.pathCells.length}...
             </p>
           )}
         </div>
-      )}
-
-      {/* Empty state */}
-      {!displayRun && !isRunning && displayMaze.length === 0 && (
-        <div className="text-center py-8 text-gray-500 text-sm">
-          Click Start to run this model
+      ) : (
+        <div className="text-center py-4 text-gray-500 text-xs">
+          {isRunning ? 'Running...' : 'Click Start to test this model'}
         </div>
       )}
     </div>

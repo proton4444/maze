@@ -7,6 +7,7 @@ import { generateMaze, validatePath, extractPathFromResponse } from '@/lib/maze'
 import { callOpenRouter, generateMazePrompt } from '@/lib/openrouter';
 import { MODELS, MAZE_CONFIG } from '@/config/models';
 import { BenchmarkResult, ModelRun } from '@/lib/types';
+import { createErrorResponse, getErrorMessage } from '@/lib/api-utils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,7 +82,7 @@ export async function POST() {
           stepsTaken: null,
           isOptimal: null,
           pathCells: [start],
-          error: error instanceof Error ? error.message : 'Unknown error'
+          error: getErrorMessage(error)
         });
       }
     }
@@ -98,14 +99,7 @@ export async function POST() {
     return NextResponse.json(result);
 
   } catch (error) {
-    console.error('Benchmark error:', error);
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        details: 'Failed to run benchmark'
-      },
-      { status: 500 }
-    );
+    return createErrorResponse(error, 'Failed to run benchmark');
   }
 }
 

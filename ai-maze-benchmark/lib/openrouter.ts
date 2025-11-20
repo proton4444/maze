@@ -2,6 +2,8 @@
  * OpenRouter API integration
  */
 
+import { OpenRouterError } from './errors';
+
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 export interface OpenRouterMessage {
@@ -42,41 +44,59 @@ export async function callOpenRouter(
   const apiKey = process.env.OPENROUTER_API_KEY;
 
   if (!apiKey) {
-    throw new Error(
+    throw new OpenRouterError(
       'OPENROUTER_API_KEY environment variable is not set. ' +
-      'Please add it to your .env.local file or Vercel environment variables.'
+      'Please add it to your .env.local file or Vercel environment variables.',
+      401
     );
   }
 
-  const response = await fetch(OPENROUTER_API_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://github.com/your-username/ai-maze-benchmark',
-      'X-Title': 'AI Maze Benchmark'
-    },
-    body: JSON.stringify({
-      ...request,
-      temperature: request.temperature ?? 0.1,
-      max_tokens: request.max_tokens ?? 500
-    })
-  });
+  try {
+    const response = await fetch(OPENROUTER_API_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://github.com/ai-maze-benchmark',
+        'X-Title': 'AI Maze Benchmark'
+      },
+      body: JSON.stringify({
+        ...request,
+        temperature: request.temperature ?? 0.1,
+        max_tokens: request.max_tokens ?? 1000
+      })
+    });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `OpenRouter API error (${response.status}): ${errorText}`
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new OpenRouterError(
+        `API returned ${response.status}: ${errorText}`,
+        response.status,
+        request.model
+      );
+    }
+
+    const data: OpenRouterResponse = await response.json();
+
+    if (!data.choices || data.choices.length === 0) {
+      throw new OpenRouterError(
+        'No response choices from API',
+        500,
+        request.model
+      );
+    }
+
+    return data.choices[0].message.content;
+  } catch (error) {
+    if (error instanceof OpenRouterError) {
+      throw error;
+    }
+    throw new OpenRouterError(
+      `Failed to call OpenRouter: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      500,
+      request.model
     );
   }
-
-  const data: OpenRouterResponse = await response.json();
-
-  if (!data.choices || data.choices.length === 0) {
-    throw new Error('No response from OpenRouter API');
-  }
-
-  return data.choices[0].message.content;
 }
 
 /**

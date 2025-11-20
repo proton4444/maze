@@ -31,17 +31,6 @@ export default function Home() {
     setModelRuns(new Map());
   }, []);
 
-  // Run all models
-  const handleRunAll = useCallback(async () => {
-    if (!mazeData) return;
-
-    for (const model of MODELS) {
-      if (!runningModels.has(model.id)) {
-        handleRunSingleModel(model.id, model.displayName);
-      }
-    }
-  }, [mazeData, runningModels]);
-
   // Run a single model
   const handleRunSingleModel = useCallback(async (modelId: string, displayName: string) => {
     if (!mazeData) return;
@@ -107,6 +96,17 @@ export default function Home() {
     }
   }, [mazeData]);
 
+  // Run all models
+  const handleRunAll = useCallback(() => {
+    if (!mazeData) return;
+
+    MODELS.forEach(model => {
+      if (!runningModels.has(model.id)) {
+        handleRunSingleModel(model.id, model.displayName);
+      }
+    });
+  }, [mazeData, runningModels, handleRunSingleModel]);
+
   // Calculate statistics
   const completedCount = Array.from(modelRuns.values()).filter(
     run => run.status === 'REACHED_EXIT'
@@ -165,23 +165,17 @@ export default function Home() {
       {mazeData && (
         <div className="container mx-auto px-4 py-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {MODELS.map((model) => {
-              const run = modelRuns.get(model.id);
-              return (
-                <ModelRunCard
-                  key={model.id}
-                  modelId={model.id}
-                  displayName={model.displayName}
-                  maze={mazeData.grid}
-                  start={mazeData.start}
-                  exit={mazeData.exit}
-                  optimalSteps={mazeData.optimalSteps}
-                  run={run}
-                  sharedMazeData={mazeData}
-                  onRunModel={handleRunSingleModel}
-                />
-              );
-            })}
+            {MODELS.map((model) => (
+              <ModelRunCard
+                key={model.id}
+                modelId={model.id}
+                displayName={model.displayName}
+                run={modelRuns.get(model.id)}
+                mazeData={mazeData}
+                isRunning={runningModels.has(model.id)}
+                onRunModel={handleRunSingleModel}
+              />
+            ))}
           </div>
         </div>
       )}

@@ -7,6 +7,7 @@ import { generateMaze, validatePath, extractPathFromResponse } from '@/lib/maze'
 import { callOpenRouter, generateMazePrompt } from '@/lib/openrouter';
 import { MAZE_CONFIG } from '@/config/models';
 import { ModelRun } from '@/lib/types';
+import { createErrorResponse, validateRequiredFields } from '@/lib/api-utils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,19 +17,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { modelId, displayName, mazeData } = body;
 
-    if (!modelId) {
+    // Validate required fields
+    const validation = validateRequiredFields(body, ['modelId']);
+    if (!validation.valid) {
       return NextResponse.json(
-        { error: 'modelId is required' },
+        { error: `Missing required fields: ${validation.missing.join(', ')}` },
         { status: 400 }
       );
     }
 
     // Use provided maze or generate new one
-    let maze = mazeData;
-    if (!maze) {
-      maze = generateMaze(MAZE_CONFIG.rows, MAZE_CONFIG.cols);
-    }
-
+    const maze = mazeData || generateMaze(MAZE_CONFIG.rows, MAZE_CONFIG.cols);
     const { grid, start, exit, optimalSteps } = maze;
 
     console.log(`Testing model: ${displayName || modelId}`);
@@ -117,13 +116,6 @@ export async function POST(request: NextRequest) {
     }
 
   } catch (error) {
-    console.error('Single model benchmark error:', error);
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        details: 'Failed to run single model benchmark'
-      },
-      { status: 500 }
-    );
+    return createErrorResponse(error, 'Failed to run single model benchmark');
   }
 }
