@@ -1,40 +1,35 @@
 /**
- * API route for running a single model benchmark
+ * API route for running a single model on a maze
  */
 
-import { NextRequest, NextResponse } from 'next/server';
-import { generateMaze, validatePath, extractPathFromResponse } from '@/lib/maze';
-import { callOpenRouter, generateMazePrompt } from '@/lib/openrouter';
-import { MAZE_CONFIG } from '@/config/models';
-import { ModelRun } from '@/lib/types';
-import { createErrorResponse, validateRequiredFields } from '@/lib/api-utils';
+import { NextResponse } from "next/server";
+import { validatePath, extractPathFromResponse, MazeData } from "@/lib/maze";
+import { callOpenRouter, generateMazePrompt } from "@/lib/openrouter";
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { modelId, displayName, mazeData } = body;
+    const { modelId, displayName, mazeData } = body as {
+      modelId: string;
+      displayName: string;
+      mazeData: MazeData;
+    };
 
-    // Validate required fields
-    const validation = validateRequiredFields(body, ['modelId']);
-    if (!validation.valid) {
+    if (!modelId || !displayName || !mazeData) {
       return NextResponse.json(
-        { error: `Missing required fields: ${validation.missing.join(', ')}` },
-        { status: 400 }
+        { error: "Missing required parameters" },
+        { status: 400 },
       );
     }
 
-    // Use provided maze or generate new one
-    const maze = mazeData || generateMaze(MAZE_CONFIG.rows, MAZE_CONFIG.cols);
-    const { grid, start, exit, optimalSteps } = maze;
-
-    console.log(`Testing model: ${displayName || modelId}`);
+    console.log(`Testing model: ${displayName}`);
 
     try {
       // Generate prompt
-      const messages = generateMazePrompt(grid);
+      const messages = generateMazePrompt(mazeData.grid);
 
       // Call OpenRouter
       const startTime = Date.now();
@@ -44,78 +39,67 @@ export async function POST(request: NextRequest) {
       });
       const duration = Date.now() - startTime;
 
-      console.log(`${displayName || modelId} responded in ${duration}ms`);
-      console.log(`Response preview: ${response.substring(0, 100)}...`);
+      console.log(`${displayName} responded in ${duration}ms`);
+      console.log(`Response: ${response.substring(0, 100)}...`);
 
       // Extract path from response
       const pathString = extractPathFromResponse(response);
 
       if (!pathString) {
-        const result: ModelRun = {
+        return NextResponse.json({
           model: modelId,
-          displayName: displayName || modelId,
-          status: 'INVALID_FORMAT',
+          displayName,
+          status: "INVALID_FORMAT",
           stepsTaken: null,
           isOptimal: null,
-          pathCells: [start],
-          error: 'Could not find PATH: in response',
-        };
-
-        return NextResponse.json({
-          ...result,
-          maze: grid,
-          start,
-          exit,
-          optimalSteps,
+          pathCells: [mazeData.start],
+          error: "Could not find PATH: in response",
         });
       }
 
       // Validate path
-      const validation = validatePath(grid, start, exit, pathString, optimalSteps);
+      const validation = validatePath(
+        mazeData.grid,
+        mazeData.start,
+        mazeData.exit,
+        pathString,
+        mazeData.optimalSteps,
+      );
 
-      const result: ModelRun = {
+      console.log(
+        `${displayName}: ${validation.status} - ${validation.stepsTaken} steps`,
+      );
+
+      return NextResponse.json({
         model: modelId,
-        displayName: displayName || modelId,
+        displayName,
         status: validation.status,
         stepsTaken: validation.stepsTaken,
         isOptimal: validation.isOptimal,
         pathCells: validation.pathCells,
         error: validation.error,
-      };
-
-      console.log(`${displayName || modelId}: ${validation.status} - ${validation.stepsTaken} steps`);
+      });
+    } catch (error) {
+      console.error(`Error with model ${displayName}:`, error);
 
       return NextResponse.json({
-        ...result,
-        maze: grid,
-        start,
-        exit,
-        optimalSteps,
-      });
-
-    } catch (error) {
-      console.error(`Error with model ${displayName || modelId}:`, error);
-
-      const result: ModelRun = {
         model: modelId,
-        displayName: displayName || modelId,
-        status: 'ERROR',
+        displayName,
+        status: "ERROR",
         stepsTaken: null,
         isOptimal: null,
-        pathCells: [start],
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-
-      return NextResponse.json({
-        ...result,
-        maze: grid,
-        start,
-        exit,
-        optimalSteps,
+        pathCells: [mazeData.start],
+        error: error instanceof Error ? error.message : "Unknown error",
       });
     }
-
   } catch (error) {
-    return createErrorResponse(error, 'Failed to run single model benchmark');
+    console.error("API error:", error);
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : "Unknown error",
+        details: "Failed to run model",
+      },
+      { status: 500 },
+    );
   }
 }

@@ -149,7 +149,7 @@ function calculateShortestPath(
         newCol >= 0 &&
         newCol < cols &&
         !visited.has(key) &&
-        grid[newRow][newCol] !== "#"
+        grid[newRow].charAt(newCol) !== "#"
       ) {
         visited.add(key);
         queue.push({
@@ -223,7 +223,8 @@ export function validatePath(
     }
 
     // Check wall collision
-    if (grid[currentPos.row][currentPos.col] === "#") {
+    const cellChar = grid[currentPos.row].charAt(currentPos.col);
+    if (cellChar === "#") {
       return {
         status: "HIT_WALL",
         pathCells,

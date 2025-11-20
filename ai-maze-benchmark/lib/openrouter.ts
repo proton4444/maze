@@ -86,34 +86,45 @@ export function generateMazePrompt(mazeGrid: string[]): OpenRouterMessage[] {
   return [
     {
       role: "user",
-      content: `You are solving a maze.
+      content: `You are a maze-solving AI. Your goal is to find the shortest path from START to EXIT.
 
-The maze is given as a grid of characters:
-- '#' = wall (cannot move there)
-- '.' = open space (you can move there)
-- 'S' = start
-- 'E' = exit
+MAZE LEGEND:
+• '#' = WALL (you cannot pass through walls)
+• '.' = OPEN PATH (you can walk here)
+• 'S' = START position
+• 'E' = EXIT position
 
-You can move one step at a time: up, down, left, or right (no diagonals).
+MOVEMENT RULES:
+• You can only move ONE cell at a time
+• Valid moves: UP, DOWN, LEFT, RIGHT (no diagonal movement)
+• You must stay within the maze boundaries
+• You cannot walk through walls '#'
 
-Your task: find one valid path from S to E.
+YOUR TASK:
+Find an efficient path from 'S' to 'E' using the smallest number of moves possible.
 
-Output your answer ONLY as a single line:
+OUTPUT FORMAT:
+You MUST respond with ONLY this exact format:
 
-PATH: <sequence>
+PATH: UDLRR...
 
-where <sequence> is a string of characters using:
-- U = move up
-- D = move down
-- L = move left
-- R = move right
+Where:
+• U = move UP (decrease row by 1)
+• D = move DOWN (increase row by 1)
+• L = move LEFT (decrease column by 1)
+• R = move RIGHT (increase column by 1)
 
-Example of a valid answer:
-PATH: DDRRUL
+EXAMPLE:
+If the solution requires moving down twice, then right three times, then up once:
+PATH: DDRRRRU
 
-Do not include explanations, code blocks, or anything else. Just output the PATH line.
+IMPORTANT:
+• Do NOT include any explanations, reasoning, or code blocks
+• Do NOT include markdown formatting
+• Output ONLY the PATH line
+• Make sure your path is valid and reaches the exit
 
-Here is the maze:
+THE MAZE:
 
 ${mazeText}`,
     },
